@@ -173,6 +173,21 @@ describe('동적 칸 설정(Sheets 열)', () => {
 		expect(lastNode().config).toEqual({ brand: 'google', ...readyConfig })
 	})
 
+	it('머리글이 참조식처럼 생겨도 표시 이름은 참조 문제로 세지 않는다', async () => {
+		const user = userEvent.setup()
+		observeFieldsRequests(() =>
+			nodeFieldsOk([{ key: 'A', title: '{{nodes.missing.output.email}} (A)', type: 'string', required: false }])
+		)
+		renderPanel(createSheetsNode(readyConfig))
+
+		await user.type(
+			await within(getSection()).findByLabelText('{{nodes.missing.output.email}} (A)', { selector: 'input' }),
+			'홍길동'
+		)
+
+		expect(screen.queryByText(/참조 \d+곳을 확인해 주세요/)).not.toBeInTheDocument()
+	})
+
 	it('목록에 없는 저장값은 따로 보여 주고 지울 수 있다', async () => {
 		const user = userEvent.setup()
 		observeFieldsRequests()

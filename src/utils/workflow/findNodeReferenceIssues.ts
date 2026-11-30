@@ -1,6 +1,6 @@
 import type { NodeOutputPath, NodeReference, NodeReferenceContext, NodeReferenceIssue } from '@/types/nodeReference'
 import type { WorkflowNodeDto } from '@/types/workflowList'
-import { collectNodeReferences } from '@/utils/workflow/nodeReference'
+import { collectNodeConfigReferences } from '@/utils/workflow/nodeReference'
 
 // 목록은 첫 항목 경로(`items.0`)만 알고 있어, 다른 인덱스도 같은 칸으로 본다.
 const normalizeIndexes = (path: string) =>
@@ -61,7 +61,7 @@ export const findNodesReferencingMissingOutputs = (
 	return nodes.filter(
 		node =>
 			node.id !== nodeId &&
-			collectNodeReferences(node.config).some(
+			collectNodeConfigReferences(node.config).some(
 				reference => reference.nodeId === nodeId && !isOutputPathKnown(reference.path, paths)
 			)
 	)

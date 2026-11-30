@@ -10,7 +10,7 @@ import type { NodeFieldName } from '@/types/nodeOptions'
 import type { WorkflowValidationErrorDto } from '@/types/workflowValidation'
 import type { WorkflowEdgeDto, WorkflowNodeDto } from '@/types/workflowList'
 import { findNodeReferenceIssues, findNodesReferencingMissingOutputs } from '@/utils/workflow/findNodeReferenceIssues'
-import { collectNodeReferences } from '@/utils/workflow/nodeReference'
+import { collectNodeConfigReferences } from '@/utils/workflow/nodeReference'
 import { getMissingRequiredFields } from '@/utils/workflow/nodeFieldValue'
 import { AI_MODELS_SOURCE, getDefaultModelName, getOptionsInputsState, type NodeFieldOptions } from '@/utils/workflow/nodeOptions'
 import { getAtPath } from '@/utils/workflow/objectPath'
@@ -102,7 +102,7 @@ export const useNodeSettingsPanel = ({
 	const outputFields = useNodeAiOutputFields({ node, entry, onNodeChange })
 	const branches = useNodeBranches({ node, entry, onNodeChange })
 	const { groups, context, ownTarget } = useNodeReferenceCandidates({ workflowId, node, nodes, edges, entries })
-	const referenceIssueCount = findNodeReferenceIssues(collectNodeReferences(node.config), context).length
+	const referenceIssueCount = findNodeReferenceIssues(collectNodeConfigReferences(node.config), context).length
 	const brokenReferrers = findNodesReferencingMissingOutputs(node.id, ownTarget.paths, nodes).map(item => ({
 		nodeId: item.id,
 		label: item.label,
