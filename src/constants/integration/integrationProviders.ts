@@ -59,10 +59,12 @@ export const OAUTH_AUTHORIZE_REQUEST_BY_SERVICE_ID = {
 	notion: { path: '/api/v1/notion/oauth2/authorize' },
 	'slack-bot': { path: '/api/v1/slack/oauth2/authorize', withCredentials: true },
 	'discord-bot': { path: '/api/v1/discord/oauth2/authorize', withCredentials: true },
+	// Google 노드(Calendar·Sheets·Gmail·Drive)는 연결 하나를 같이 쓰고, 권한을 서비스별로 더 받는 화면이 없다.
+	// 그래서 연결·다시 연결 때 모든 권한 묶음을 요청한다. 서버는 기존 권한과 합쳐 저장한다.
 	'google-calendar': {
 		method: 'post',
 		path: '/api/v1/oauth/google/connect',
-		body: { scopeGroups: ['calendar'] },
+		body: { scopeGroups: ['gmail', 'sheets', 'drive', 'calendar'] },
 	},
 } as const satisfies Record<string, OAuthAuthorizeRequest>
 
