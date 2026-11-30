@@ -5,6 +5,7 @@ import SkeletonPulse from '@/components/common/SkeletonPulse'
 import AiOutputFieldsSection from '@/components/workflow/settings/AiOutputFieldsSection'
 import AiToolsSection from '@/components/workflow/settings/AiToolsSection'
 import BranchEditorSection from '@/components/workflow/settings/BranchEditorSection'
+import NodeDynamicFieldsSection from '@/components/workflow/settings/NodeDynamicFieldsSection'
 import NodeSettingsField from '@/components/workflow/settings/NodeSettingsField'
 import NodeTestSection from '@/components/workflow/settings/NodeTestSection'
 import { NodeTypeIcon } from '@/components/workflow/WorkflowNode'
@@ -92,6 +93,7 @@ const NodeSettingsPanel = ({
 		toolValidationErrorCounts,
 		isValidationBasedOnSavedVersion,
 		changeField,
+		changeDynamicField,
 		retry,
 		isRetrying,
 	} = useNodeSettingsPanel({
@@ -207,19 +209,32 @@ const NodeSettingsPanel = ({
 						validationErrorsByPath={validationErrorsByPath}
 					/>
 				) : null}
-				{fields.map(({ field, value, name, options, notice }) => (
-					<NodeSettingsField
-						key={field.path}
-						field={field}
-						value={value}
-						name={name}
-						options={options}
-						notice={notice}
-						references={references}
-						validationErrors={validationErrorsByPath.get(field.path)}
-						onChange={(next, nextName) => changeField(field, next, nextName)}
-					/>
-				))}
+				{fields.map(({ field, value, name, options, dynamicFields, notice }) =>
+					dynamicFields ? (
+						<NodeDynamicFieldsSection
+							key={field.path}
+							field={field}
+							dynamicFields={dynamicFields}
+							value={value}
+							names={typeof name === 'object' ? name : undefined}
+							references={references}
+							validationErrors={validationErrorsByPath.get(field.path)}
+							onChange={(key, next, title) => changeDynamicField(field, key, next, title)}
+						/>
+					) : (
+						<NodeSettingsField
+							key={field.path}
+							field={field}
+							value={value}
+							name={name}
+							options={options}
+							notice={notice}
+							references={references}
+							validationErrors={validationErrorsByPath.get(field.path)}
+							onChange={(next, nextName) => changeField(field, next, nextName)}
+						/>
+					)
+				)}
 				{aiTools ? (
 					<AiToolsSection
 						aiTools={aiTools}

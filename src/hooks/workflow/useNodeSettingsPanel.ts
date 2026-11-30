@@ -10,11 +10,12 @@ import type { NodeFieldName } from '@/types/nodeOptions'
 import type { WorkflowValidationErrorDto } from '@/types/workflowValidation'
 import type { WorkflowEdgeDto, WorkflowNodeDto } from '@/types/workflowList'
 import { findNodeReferenceIssues, findNodesReferencingMissingOutputs } from '@/utils/workflow/findNodeReferenceIssues'
-import { collectNodeReferences } from '@/utils/workflow/nodeReference'
+import { collectNodeConfigReferences } from '@/utils/workflow/nodeReference'
 import { getMissingRequiredFields } from '@/utils/workflow/nodeFieldValue'
 import { AI_MODELS_SOURCE, getDefaultModelName, getOptionsInputsState, type NodeFieldOptions } from '@/utils/workflow/nodeOptions'
 import { getAtPath } from '@/utils/workflow/objectPath'
-import { getFieldName, updateNodeField } from '@/utils/workflow/updateNodeField'
+import { getDynamicFieldsSource } from '@/utils/workflow/nodeDynamicFields'
+import { getFieldName, updateDynamicFieldValue, updateNodeField } from '@/utils/workflow/updateNodeField'
 import { matchValidationErrorsToPaths } from '@/utils/workflow/matchValidationErrorsToPaths'
 import { readAiToolNames } from '@/utils/workflow/aiTools'
 import { isSameNodeDefinition } from '@/utils/workflow/isSameNodeDefinition'
@@ -51,6 +52,7 @@ type UseNodeSettingsPanelOptions = {
  * AI 노드는 도구 카드(`aiTools`)도 함께 만들며, 필수 칸 개수에는 도구 안 필수 칸도 센다.
  * 출력 칸을 선언할 수 있는 AI 노드는 출력 칸 편집기(`outputFields`)와 고쳐야 할 출력 칸 수를 함께 만든다.
  * 분기 노드는 갈래 편집기(`branches`)를 만들고, 공통 칸 목록에서 갈래 칸과 지금 모양에 맞지 않는 칸을 뺀다.
+ * 동적 칸(`fieldsSource`)은 안쪽 칸 목록을 부를 정보(`dynamicFields`)를 함께 넘기고, 안쪽 값은 `changeDynamicField`로 바꾼다.
  * 칸에 넣을 출력 참조 후보(`references`)와, 이 노드 config·아래 노드의 깨진 참조도 함께 계산한다.
  * 서버 검사 오류는 그리는 칸 path에 붙이고(`validationErrorsByPath`), 어느 칸에도 붙지 않는 오류는 따로 모은다.
  */
@@ -100,7 +102,7 @@ export const useNodeSettingsPanel = ({
 	const outputFields = useNodeAiOutputFields({ node, entry, onNodeChange })
 	const branches = useNodeBranches({ node, entry, onNodeChange })
 	const { groups, context, ownTarget } = useNodeReferenceCandidates({ workflowId, node, nodes, edges, entries })
-	const referenceIssueCount = findNodeReferenceIssues(collectNodeReferences(node.config), context).length
+	const referenceIssueCount = findNodeReferenceIssues(collectNodeConfigReferences(node.config), context).length
 	const brokenReferrers = findNodesReferencingMissingOutputs(node.id, ownTarget.paths, nodes).map(item => ({
 		nodeId: item.id,
 		label: item.label,
@@ -121,6 +123,7 @@ export const useNodeSettingsPanel = ({
 						value,
 						name: getFieldName(node, rule.field),
 						options: getFieldOptions(catalogField, rule.canUseOptionsReference),
+						dynamicFields: getDynamicFieldsSource(entry, node, catalogField),
 						notice: rule.notice,
 					}
 				})
@@ -152,6 +155,11 @@ export const useNodeSettingsPanel = ({
 		if (entry) onNodeChange(updateNodeField(node, entry, field, value, name))
 	}
 
+	/** 동적 칸 안쪽 key의 값을 바꾼다. `title`은 그 안쪽 칸 이름이며 값이 있을 때 `_names`에 둔다. */
+	const changeDynamicField = (field: NodeCatalogInputField, key: string, value: unknown, title?: string) => {
+		if (entry) onNodeChange(updateDynamicFieldValue(node, field, key, value, title))
+	}
+
 	return {
 		status,
 		entry,
@@ -174,6 +182,7 @@ export const useNodeSettingsPanel = ({
 		isValidationBasedOnSavedVersion:
 			validationErrors.length > 0 && validatedNode !== undefined && !isSameNodeDefinition(validatedNode, node),
 		changeField,
+		changeDynamicField,
 		retry: () => void catalogQuery.refetch(),
 		isRetrying: catalogQuery.isFetching,
 	}

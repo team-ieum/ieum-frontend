@@ -3,6 +3,7 @@ import { createDelayedSuccessHandlers } from '@/mocks/apiScenarios'
 import { createDiscordOAuthHandlers } from '@/mocks/discordOAuthHandlers'
 import { createGoogleOAuthHandlers } from '@/mocks/googleOAuthHandlers'
 import { createIntegrationWorkflowsHandlers } from '@/mocks/integrationWorkflowsHandlers'
+import { createNodeFieldsHandlers } from '@/mocks/nodeFieldsHandlers'
 import { createNodeOptionsHandlers } from '@/mocks/nodeOptionsHandlers'
 import { createNodeTestHandlers } from '@/mocks/nodeTestHandlers'
 import { createSlackOAuthHandlers } from '@/mocks/slackOAuthHandlers'
@@ -40,6 +41,7 @@ export const enableMeasurementMode = async () => {
 		...createIntegrationWorkflowsHandlers({ delayMs }),
 		...createNodeTestHandlers({ delayMs, remembersSamples: true }),
 		...createNodeOptionsHandlers({ delayMs }),
+		...createNodeFieldsHandlers({ delayMs }),
 		...createWebhookTokenHandlers({ delayMs, remembersTokens: true }),
 		createWorkflowValidateHandler()
 	)

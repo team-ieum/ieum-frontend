@@ -46,6 +46,18 @@ export const collectNodeReferences = (value: unknown): NodeReference[] => {
 	return []
 }
 
+// 칸 값 옆에 두는 표시 이름 객체(`{칸 path의 부모}._names`). 고른 항목·시트 머리글 이름이라 참조식 모양이어도 참조가 아니다.
+const FIELD_NAMES_KEY = '_names'
+
+/** 노드 config에서 출력 참조식을 찾는다. 어느 깊이의 `_names`(표시 이름)도 건너뛰고 실제 입력 값만 본다. */
+export const collectNodeConfigReferences = (value: unknown): NodeReference[] => {
+	if (Array.isArray(value)) return value.flatMap(collectNodeConfigReferences)
+	if (typeof value === 'object' && value !== null) {
+		return Object.entries(value).flatMap(([key, item]) => (key === FIELD_NAMES_KEY ? [] : collectNodeConfigReferences(item)))
+	}
+	return collectNodeReferences(value)
+}
+
 /** 선택 영역을 `insert`로 바꾼 텍스트와, 넣은 글자 바로 뒤의 커서 위치를 돌려준다. */
 export const insertTextAtSelection = (text: string, selection: TextSelection, insert: string) => {
 	const start = Math.min(Math.max(selection.start, 0), text.length)

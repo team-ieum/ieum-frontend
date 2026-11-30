@@ -4,6 +4,7 @@ import { createDiscordOAuthHandlers } from '@/mocks/discordOAuthHandlers'
 import { createGithubAppHandlers } from '@/mocks/githubAppHandlers'
 import { createGoogleOAuthHandlers } from '@/mocks/googleOAuthHandlers'
 import { createIntegrationWorkflowsHandlers } from '@/mocks/integrationWorkflowsHandlers'
+import { createNodeFieldsHandlers } from '@/mocks/nodeFieldsHandlers'
 import { createNodeOptionsHandlers } from '@/mocks/nodeOptionsHandlers'
 import { createNodeTestHandlers } from '@/mocks/nodeTestHandlers'
 import { createSlackOAuthHandlers } from '@/mocks/slackOAuthHandlers'
@@ -16,6 +17,7 @@ export const server = setupServer(
 	...createSuccessHandlers(),
 	...createNodeTestHandlers(),
 	...createNodeOptionsHandlers(),
+	...createNodeFieldsHandlers(),
 	...createWebhookTokenHandlers(),
 	...createSlackOAuthHandlers(),
 	...createDiscordOAuthHandlers(),
