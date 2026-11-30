@@ -42,34 +42,36 @@ const AnimatedEdge = ({
 	return (
 		<>
 			<motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-				<motion.path
-					id={id}
-					d={edgePath}
-					fill='none'
-					className='react-flow__edge-path'
-					style={{
-						stroke: WORKFLOW_EDGE_COLOR,
-						...style,
-						// 실행되지 않는 엣지는 아래 점선 경로가 선을 그리고, 이 경로는 클릭 영역과 화살표만 맡는다.
-						...(isUnmatched ? { stroke: 'transparent' } : {}),
-						strokeWidth: selected ? 2.5 : 1.5,
-					}}
-					markerEnd={markerEnd}
-					initial={{ pathLength: 0 }}
-					animate={{ pathLength: 1 }}
-					transition={{ duration: 0.6, ease: 'easeInOut' }}
-				/>
 				{isUnmatched ? (
-					// pathLength 애니메이션은 경로 길이를 1로 바꿔 점선 간격이 경로 전체보다 커지므로, 점선은 애니메이션 없는 경로에 그린다.
+					// 실행되지 않는 엣지는 그려지는 애니메이션 없이 경고색 점선 하나로 그린다.
+					// framer-motion의 pathLength 애니메이션은 그 경로의 stroke-dasharray를 직접 덮어써 점선이 보이지 않고,
+					// motion 경로의 style 변경은 다음 프레임에야 반영돼 아래에 실선이 겹쳐 남을 수 있다.
 					<path
+						id={id}
 						d={edgePath}
 						fill='none'
-						stroke={WORKFLOW_EDGE_WARNING_COLOR}
-						strokeWidth={selected ? 2.5 : 1.5}
-						strokeDasharray='5 5'
-						pointerEvents='none'
+						className='react-flow__edge-path'
+						style={{
+							...style,
+							stroke: WORKFLOW_EDGE_WARNING_COLOR,
+							strokeWidth: selected ? 2.5 : 1.5,
+							strokeDasharray: '5 5',
+						}}
+						markerEnd={markerEnd}
 					/>
-				) : null}
+				) : (
+					<motion.path
+						id={id}
+						d={edgePath}
+						fill='none'
+						className='react-flow__edge-path'
+						style={{ stroke: WORKFLOW_EDGE_COLOR, ...style, strokeWidth: selected ? 2.5 : 1.5 }}
+						markerEnd={markerEnd}
+						initial={{ pathLength: 0 }}
+						animate={{ pathLength: 1 }}
+						transition={{ duration: 0.6, ease: 'easeInOut' }}
+					/>
+				)}
 				{flowing && (
 					<motion.path
 						d={edgePath}

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import type { WorkflowEdgeType, WorkflowNodeType } from '@/types/workflow'
 import type { BranchHandle } from '@/types/workflowBranch'
 import { getBranchEdgeView, pickNextBranchHandle } from '@/utils/workflow/branchEdges'
@@ -14,22 +15,31 @@ type UseBranchCanvasEdgesOptions = {
  * 엣지의 SSOT는 `data.conditionType`이고, 핸들(`sourceHandle`)과 라벨은 여기서 매번 다시 계산한다.
  */
 export const useBranchCanvasEdges = ({ nodes, edges }: UseBranchCanvasEdgesOptions) => {
-	const handlesByNodeId = new Map<string, BranchHandle[]>()
-	nodes.forEach(node => {
-		if (node.data.branchHandles) handlesByNodeId.set(node.id, node.data.branchHandles)
-	})
+	// 페이지의 displayEdges 메모와 ReactFlow edges prop이 반환 배열의 참조에 기대므로 직접 메모한다.
+	// React Compiler(infer 모드)는 다른 훅·JSX를 쓰지 않는 이 훅을 컴파일하지 않아, 메모가 없으면 노드를 끌 때마다 모든 엣지를 다시 그린다.
+	const handlesByNodeId = useMemo(() => {
+		const map = new Map<string, BranchHandle[]>()
+		nodes.forEach(node => {
+			if (node.data.branchHandles) map.set(node.id, node.data.branchHandles)
+		})
+		return map
+	}, [nodes])
 
-	const branchEdges = edges.map(edge => {
-		const handles = handlesByNodeId.get(edge.source)
-		if (!handles) return { ...edge, data: { ...edge.data, label: undefined, isUnmatchedBranch: undefined } }
-		// 맞는 핸들이 없는 분기 노드 엣지는 서버가 실행하지 않아 경고로 알린다.
-		const view = getBranchEdgeView(edge.data?.conditionType, handles)
-		return {
-			...edge,
-			sourceHandle: view.sourceHandle,
-			data: { ...edge.data, label: view.label, isUnmatchedBranch: view.isUnmatched },
-		}
-	})
+	const branchEdges = useMemo(
+		() =>
+			edges.map(edge => {
+				const handles = handlesByNodeId.get(edge.source)
+				if (!handles) return { ...edge, data: { ...edge.data, label: undefined, isUnmatchedBranch: undefined } }
+				// 맞는 핸들이 없는 분기 노드 엣지는 서버가 실행하지 않아 경고로 알린다.
+				const view = getBranchEdgeView(edge.data?.conditionType, handles)
+				return {
+					...edge,
+					sourceHandle: view.sourceHandle,
+					data: { ...edge.data, label: view.label, isUnmatchedBranch: view.isUnmatched },
+				}
+			}),
+		[edges, handlesByNodeId]
+	)
 
 	return {
 		edges: branchEdges,

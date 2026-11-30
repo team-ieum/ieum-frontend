@@ -171,7 +171,7 @@ describe('분기 노드 캔버스 표시', () => {
 		)
 
 		expect(screen.getByText('긴급')).toBeInTheDocument()
-		expect(container.querySelector('path[stroke-dasharray="5 5"]')).toBeNull()
+		expect(container.querySelector('.react-flow__edge-path')).not.toHaveStyle({ strokeDasharray: '5 5' })
 
 		rerender(
 			<svg>
@@ -180,11 +180,12 @@ describe('분기 노드 캔버스 표시', () => {
 		)
 
 		expect(screen.getByText('갈래 없음 · 실행 안 됨')).toHaveClass('text-danger-700')
-		// pathLength 애니메이션은 경로 길이를 1로 바꿔 점선 간격이 경로 전체보다 커지므로, 점선은 애니메이션 없는 경로에 그린다.
-		// framer-motion은 pathLength 애니메이션 경로의 stroke-dasharray 속성을 직접 덮어쓴다.
-		const dashed = container.querySelector('path[stroke-dasharray="5 5"]')
-		expect(dashed).not.toBeNull()
-		expect(dashed).not.toHaveAttribute('pathLength')
-		expect(dashed).not.toHaveClass('react-flow__edge-path')
+		// framer-motion의 pathLength 애니메이션 경로는 stroke-dasharray를 덮어쓰므로, 점선은 애니메이션 없는 경로 하나로만 그린다.
+		// 다른 경로가 겹치면 실선이 점선 간격을 메운다.
+		const paths = container.querySelectorAll('path')
+		expect(paths).toHaveLength(1)
+		expect(paths[0]).toHaveClass('react-flow__edge-path')
+		expect(paths[0]).toHaveStyle({ strokeDasharray: '5 5' })
+		expect(paths[0]).not.toHaveAttribute('pathLength')
 	})
 })
