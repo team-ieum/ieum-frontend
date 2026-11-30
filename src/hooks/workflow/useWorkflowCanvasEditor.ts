@@ -46,6 +46,16 @@ const createManualEdge = (source: string, target: string, conditionType: string 
 	return conditionType ? { ...edge, sourceHandle: conditionType } : edge
 }
 
+/**
+ * 재연결한 엣지가 가질 conditionType. 연결 검사와 저장이 같은 값을 써야 같은 조건의 연결이 겹치지 않는다.
+ * 분기 노드 출력 핸들에서 오면 그 핸들 id다. 핸들 id가 없으면(분기 밖 노드이거나, 지운 갈래를 가리켜 표시 단계가 핸들을 비운 엣지의
+ * 도착 끝을 옮김) 출발 노드가 그대로일 때 원래 값을 지키고, 다른 노드로 옮기면 비운다.
+ */
+const resolveReconnectConditionType = (
+	edge: WorkflowEdgeType | undefined,
+	connection: Pick<Connection, 'source'> & Partial<Pick<Connection, 'sourceHandle'>>
+) => connection.sourceHandle ?? (edge && connection.source === edge.source ? (edge.data?.conditionType ?? null) : null)
+
 type UseWorkflowCanvasEditorOptions = {
 	initialNodes: WorkflowNodeType[]
 	initialEdges: WorkflowEdgeType[]
@@ -121,11 +131,14 @@ export const useWorkflowCanvasEditor = ({
 		[onEdgesCommit, setEdges]
 	)
 
-	const isValidConnection = useCallback(
-		(connection: Connection | WorkflowEdgeType) =>
-			isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current, reconnectingEdgeIdRef.current),
-		[]
-	)
+	const isValidConnection = useCallback((connection: Connection | WorkflowEdgeType) => {
+		const reconnectingEdgeId = reconnectingEdgeIdRef.current
+		if (!reconnectingEdgeId) return isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current)
+		// 재연결 중이면 저장할 때와 같은 conditionType으로 겹침을 검사한다.
+		const edge = edgesRef.current.find(item => item.id === reconnectingEdgeId)
+		const candidate = { ...connection, sourceHandle: resolveReconnectConditionType(edge, connection) }
+		return isWorkflowConnectionValid(candidate, nodesRef.current, edgesRef.current, reconnectingEdgeId)
+	}, [])
 
 	// 분기 노드의 출력 핸들 id가 곧 엣지 conditionType이다. 핸들이 하나뿐인 노드는 id가 없어 null이 된다.
 	const onConnect = useCallback<OnConnect>(
@@ -140,11 +153,10 @@ export const useWorkflowCanvasEditor = ({
 
 	const onReconnect = useCallback<OnReconnect<WorkflowEdgeType>>(
 		(edge, connection) => {
-			if (!isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current, edge.id)) return
-			// 핸들은 표시 단계가 conditionType으로 다시 정하므로, 옮긴 엣지의 conditionType만 새 출력 핸들로 맞춘다.
-			// 핸들 id가 없는 노드(분기 노드 밖)는 출발 노드가 그대로면 원래 값을 지키고, 다른 노드로 옮기면 비운다.
-			const conditionType =
-				connection.sourceHandle ?? (connection.source === edge.source ? (edge.data?.conditionType ?? null) : null)
+			// 핸들은 표시 단계가 conditionType으로 다시 정하므로, 옮긴 엣지의 conditionType만 맞춘다.
+			const conditionType = resolveReconnectConditionType(edge, connection)
+			const candidate = { ...connection, sourceHandle: conditionType }
+			if (!isWorkflowConnectionValid(candidate, nodesRef.current, edgesRef.current, edge.id)) return
 			const nextEdges = reconnectEdge(edge, connection, edgesRef.current, { shouldReplaceId: false }).map(item =>
 				item.id === edge.id ? { ...item, data: { ...item.data, conditionType } } : item
 			)

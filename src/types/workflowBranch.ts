@@ -1,3 +1,5 @@
+import type { WorkflowEdgeType } from './workflow'
+
 /** 분기 노드(`branch.if`) 갈래의 조건 하나. `right`는 비어 있음·참/거짓 비교처럼 기준값이 없는 비교에서 빠진다. */
 export type BranchRule = {
 	left: string
@@ -47,3 +49,9 @@ export type BranchTestDetail = {
 	branches: BranchTestBranchDetail[]
 	warnings: string[]
 }
+
+/**
+ * 캔버스 연결 중 `nodeId`에서 나간 엣지의 conditionType을 옮김 표대로 바꾸거나(값) 지우고(`null`) 바뀐 캔버스 연결 목록을 돌려준다.
+ * 캔버스가 마운트된 동안만 있고, 편집 문서에는 직접 커밋하지 않는다.
+ */
+export type RemapBranchEdges = (nodeId: string, remap: ReadonlyMap<string, string | null>) => WorkflowEdgeType[]

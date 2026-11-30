@@ -9,6 +9,7 @@ import {
 	getBranchHandleRemap,
 	getBranchHandles,
 	isBranchFieldHidden,
+	readBranches,
 	withBranchPalettePresets,
 } from '@/utils/workflow/branchNode'
 import { createWorkflowNodeFromCatalogEntry } from '@/utils/workflow/nodeCatalog'
@@ -156,7 +157,23 @@ describe('팔레트 프리셋과 새 노드', () => {
 	})
 })
 
+describe('readBranches', () => {
+	it('문자열이 아닌 기준값은 빼고 모르는 키는 그대로 둔다', () => {
+		const branches = readBranches({
+			branches: [{ key: 'b_aaaa0001', name: '숫자', rules: [{ left: 'a', operator: 'equals', right: 7, note: '유지' }] }],
+		})
+
+		expect(branches?.[0].rules).toEqual([{ left: 'a', operator: 'equals', note: '유지' }])
+	})
+})
+
 describe('convertLegacyBranchConfig', () => {
+	it('기준값을 읽지 않는 비교 방식이면 옛 기준값을 옮기지 않는다', () => {
+		const config = convertLegacyBranchConfig({ operator: 'isEmpty', left: 'a', right: '남은 값' })
+
+		expect((config.branches as Array<{ rules: unknown[] }>)[0].rules).toEqual([{ left: 'a', operator: 'isEmpty' }])
+	})
+
 	it('레거시 3칸을 첫 갈래의 조건으로 옮기고 옛 칸을 지운다', () => {
 		const config = convertLegacyBranchConfig({
 			operator: 'contains',

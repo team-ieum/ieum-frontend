@@ -114,6 +114,20 @@ const BranchHandleList = ({ nodeId, handles }: BranchHandleListProps) => {
 		updateNodeInternals(nodeId)
 	}, [nodeId, handleIds, updateNodeInternals])
 
+	// 갈래 0개에 '여기서 멈추기'면 출력 핸들이 없어 ReactFlow가 남은 '갈래 없음' 연결의 시작점을 못 찾고 그 연결을 그리지 않는다.
+	// 새 연결은 받지 않는 보이지 않는 앵커를 둬 그 연결과 경고 라벨이 계속 보이게 한다.
+	if (handles.length === 0) {
+		return (
+			<Handle
+				type='source'
+				position={Position.Right}
+				isConnectable={false}
+				aria-hidden='true'
+				className='pointer-events-none! opacity-0!'
+			/>
+		)
+	}
+
 	return (
 		<ul aria-label='갈래' className='m-0 flex list-none flex-col gap-0.5 border-t border-neutral-200 p-0 py-1.5'>
 			{handles.map(handle => (

@@ -11,7 +11,12 @@ import { isWorkflowConnectionValid } from '@/utils/workflow/workflowConnection'
 const createNode = (id: string, role: WorkflowNodeRole, x: number): WorkflowNodeType =>
 	({ id, position: { x, y: 0 }, data: { role } }) as WorkflowNodeType
 
-const nodes = [createNode('trigger', 'trigger', 0), createNode('branch', 'action', 300), createNode('action', 'action', 600)]
+const nodes = [
+	createNode('trigger', 'trigger', 0),
+	createNode('branch', 'action', 300),
+	createNode('action', 'action', 600),
+	createNode('other', 'action', 900),
+]
 const slackEntry = nodeCatalogEntriesFixture.find(entry => entry.id === 'slack_bot.send_channel_message')!
 
 const renderEditor = (initialEdges: WorkflowEdgeType[] = []) => {
@@ -103,6 +108,36 @@ describe('useWorkflowCanvasEditor 분기 노드 연결', () => {
 		const [added, edges] = onNodeAdd.mock.calls[0]
 		expect(edges).toHaveLength(1)
 		expect(edges[0]).toMatchObject({ source: 'branch', target: added.id, data: { conditionType: 'else' } })
+	})
+
+	// 지운 갈래 key를 가진 연결은 표시 단계에서 sourceHandle이 null이고, 도착 끝을 옮기면 ReactFlow가 그 null을 그대로 넘긴다.
+	it('지운 갈래 key를 가진 연결의 도착 끝을 같은 key의 연결이 있는 노드로 옮기면 검사와 저장 모두 막는다', () => {
+		const moved = edge('moved', 'branch', 'action', 'b_old0001')
+		const existing = edge('existing', 'branch', 'other', 'b_old0001')
+		const { result, onEdgesCommit } = renderEditor([moved, existing])
+		const connection = { source: 'branch', target: 'other', sourceHandle: null, targetHandle: null }
+
+		act(() => result.current.onReconnectStart({} as never, moved))
+		expect(result.current.isValidConnection(connection)).toBe(false)
+		act(() => result.current.onReconnect(moved, connection))
+
+		expect(onEdgesCommit).not.toHaveBeenCalled()
+	})
+
+	it('지운 갈래 key를 가진 연결도 같은 key의 연결이 없는 노드로는 옮기고 원래 key를 지킨다', () => {
+		const moved = edge('moved', 'branch', 'action', 'b_old0001')
+		const { result, onEdgesCommit } = renderEditor([moved, edge('other-key', 'branch', 'other', 'b_aaaa0001')])
+		const connection = { source: 'branch', target: 'other', sourceHandle: null, targetHandle: null }
+
+		act(() => result.current.onReconnectStart({} as never, moved))
+		expect(result.current.isValidConnection(connection)).toBe(true)
+		act(() => result.current.onReconnect(moved, connection))
+
+		const committed = onEdgesCommit.mock.calls[0][0] as WorkflowEdgeType[]
+		expect(committed.find(item => item.id === 'moved')).toMatchObject({
+			target: 'other',
+			data: { conditionType: 'b_old0001' },
+		})
 	})
 
 	it('핸들이 없는 분기 노드(null)를 넘기면 다음 노드를 붙이기만 하고 잇지 않는다', () => {

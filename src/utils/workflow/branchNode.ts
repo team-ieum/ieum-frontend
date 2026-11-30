@@ -46,8 +46,8 @@ const hasBranchList = (node: BranchNodeSource) => isBranchNode(node) && Array.is
 export const isLegacyBranchNode = (node: BranchNodeSource) => isBranchNode(node) && !Array.isArray(node.config.branches)
 
 const readRule = (value: unknown): BranchRule => {
-	const rule = isPlainObject(value) ? value : {}
-	const { right } = rule
+	// 문자열이 아닌 기준값은 `BranchRule.right` 계약에 맞지 않아 빼고, 그 밖의 모르는 키는 그대로 둔다.
+	const { right, ...rule } = isPlainObject(value) ? value : {}
 	return {
 		...rule,
 		left: readString(rule.left),
@@ -154,10 +154,12 @@ export const createBranchNodeConfig = (fixedConfig: Record<string, unknown>): Re
 export const convertLegacyBranchConfig = (config: Record<string, unknown>): Record<string, unknown> => {
 	const rest = Object.fromEntries(Object.entries(config).filter(([key]) => !LEGACY_FIELD_KEYS.has(key)))
 	const right = config.right
+	const operator = readString(config.operator) || DEFAULT_OPERATOR
+	// 편집기는 기준값을 읽지 않는 비교에서 기준값 칸을 숨기므로, 옮기면 보이지 않는 값이 저장된다.
 	const rule: BranchRule = {
 		left: readString(config.left),
-		operator: readString(config.operator) || DEFAULT_OPERATOR,
-		...(typeof right === 'string' ? { right } : {}),
+		operator,
+		...(typeof right === 'string' && usesBranchRuleRight(operator) ? { right } : {}),
 	}
 	return {
 		...rest,

@@ -14,8 +14,23 @@ vi.mock('@xyflow/react', async () => {
 	const actual = await vi.importActual<typeof import('@xyflow/react')>('@xyflow/react')
 	return {
 		...actual,
-		Handle: ({ type, id, 'aria-label': label }: { type: string; id?: string; 'aria-label'?: string }) => (
-			<span data-testid={`handle-${type}`} data-handle-id={id} aria-label={label} />
+		Handle: ({
+			type,
+			id,
+			isConnectable,
+			'aria-label': label,
+		}: {
+			type: string
+			id?: string
+			isConnectable?: boolean
+			'aria-label'?: string
+		}) => (
+			<span
+				data-testid={`handle-${type}`}
+				data-handle-id={id}
+				data-connectable={isConnectable === undefined ? undefined : String(isConnectable)}
+				aria-label={label}
+			/>
 		),
 		getBezierPath: () => ['M 0 0 C 20 0 20 40 40 40', 20, 20],
 		EdgeLabelRenderer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -129,6 +144,16 @@ describe('분기 노드 캔버스 표시', () => {
 		expect(mocks.updateNodeInternals).toHaveBeenCalledTimes(2)
 	})
 
+	// 갈래 0개에 '여기서 멈추기'면 출력 핸들이 없어, 남은 '갈래 없음' 연결을 ReactFlow가 그리지 못한다.
+	it('갈래도 그 외도 없어 출력 핸들이 없으면 새 연결을 받지 않는 경고 전용 앵커 하나를 둔다', () => {
+		render(<WorkflowNode {...createNodeProps([])} />)
+
+		const sources = screen.getAllByTestId('handle-source')
+		expect(sources).toHaveLength(1)
+		expect(sources[0].dataset.handleId).toBeUndefined()
+		expect(sources[0].dataset.connectable).toBe('false')
+	})
+
 	it('분기 노드가 아니면 id 없는 출력 핸들 하나만 둔다', () => {
 		render(<WorkflowNode {...createNodeProps()} />)
 
@@ -146,7 +171,7 @@ describe('분기 노드 캔버스 표시', () => {
 		)
 
 		expect(screen.getByText('긴급')).toBeInTheDocument()
-		expect(container.querySelector('.react-flow__edge-path')).not.toHaveStyle({ strokeDasharray: '5 5' })
+		expect(container.querySelector('path[stroke-dasharray="5 5"]')).toBeNull()
 
 		rerender(
 			<svg>
@@ -155,6 +180,11 @@ describe('분기 노드 캔버스 표시', () => {
 		)
 
 		expect(screen.getByText('갈래 없음 · 실행 안 됨')).toHaveClass('text-danger-700')
-		expect(container.querySelector('.react-flow__edge-path')).toHaveStyle({ strokeDasharray: '5 5' })
+		// pathLength 애니메이션은 경로 길이를 1로 바꿔 점선 간격이 경로 전체보다 커지므로, 점선은 애니메이션 없는 경로에 그린다.
+		// framer-motion은 pathLength 애니메이션 경로의 stroke-dasharray 속성을 직접 덮어쓴다.
+		const dashed = container.querySelector('path[stroke-dasharray="5 5"]')
+		expect(dashed).not.toBeNull()
+		expect(dashed).not.toHaveAttribute('pathLength')
+		expect(dashed).not.toHaveClass('react-flow__edge-path')
 	})
 })
