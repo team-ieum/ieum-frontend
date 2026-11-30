@@ -29,7 +29,7 @@ describe('fetchIntegrationOAuthAuthorizeUrl', () => {
 		expect(get).toHaveBeenCalledWith('/api/v1/github/oauth2/authorize', undefined)
 	})
 
-	it('Google Calendar 연결은 calendar 권한 묶음을 POST로 보내고 authorizationUrl을 반환한다', async () => {
+	it('Google 연결은 모든 권한 묶음(gmail·sheets·drive·calendar)을 POST로 보내고 authorizationUrl을 반환한다', async () => {
 		const get = vi.spyOn(api, 'get')
 		const post = vi.spyOn(api, 'post').mockResolvedValue({
 			data: {
@@ -43,7 +43,9 @@ describe('fetchIntegrationOAuthAuthorizeUrl', () => {
 		await expect(fetchIntegrationOAuthAuthorizeUrl('google-calendar')).resolves.toBe(
 			'/api/v1/oauth2/authorize/google?scope_groups=calendar&link_token=t'
 		)
-		expect(post).toHaveBeenCalledWith('/api/v1/oauth/google/connect', { scopeGroups: ['calendar'] })
+		expect(post).toHaveBeenCalledWith('/api/v1/oauth/google/connect', {
+			scopeGroups: ['gmail', 'sheets', 'drive', 'calendar'],
+		})
 		expect(get).not.toHaveBeenCalled()
 	})
 

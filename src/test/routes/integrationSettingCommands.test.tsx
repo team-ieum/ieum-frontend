@@ -367,7 +367,7 @@ describe('통합 설정 Google 연결', () => {
 		return assign
 	}
 
-	it('Google Calendar 타일의 연결하기는 calendar 권한으로 연결을 시작하고 API 호스트의 인가 주소로 이동한다', async () => {
+	it('Google Calendar 타일의 연결하기는 모든 Google 권한 묶음으로 연결을 시작하고 API 호스트의 인가 주소로 이동한다', async () => {
 		const assign = stubRedirect()
 		const bodies = observeGoogleConnect()
 		server.use(createResourceEmptyHandler('oauthConnections'))
@@ -378,7 +378,7 @@ describe('통합 설정 Google 연결', () => {
 		fireEvent.click(within(tile).getByRole('button', { name: '연결하기' }))
 
 		await waitFor(() => expect(assign).toHaveBeenCalledWith(`https://api.example.com${GOOGLE_AUTHORIZATION_PATH}`))
-		expect(bodies).toEqual([{ scopeGroups: ['calendar'] }])
+		expect(bodies).toEqual([{ scopeGroups: ['gmail', 'sheets', 'drive', 'calendar'] }])
 	})
 
 	it('Google이 연결돼 있으면 Google Calendar 타일을 연결 가능 목록에 보여 주지 않는다', async () => {
@@ -389,7 +389,7 @@ describe('통합 설정 Google 연결', () => {
 		expect(screen.queryByRole('heading', { level: 3, name: 'Google Calendar' })).not.toBeInTheDocument()
 	})
 
-	it('Google 상세의 다시 연결은 calendar 권한으로 연결을 다시 시작한다', async () => {
+	it('Google 상세의 다시 연결은 Sheets·Gmail·Drive 권한까지 함께 요청한다', async () => {
 		const assign = stubRedirect()
 		const bodies = observeGoogleConnect()
 		renderAppRoute(`/inter-setting?serviceId=${GOOGLE_SERVICE_ID}`)
@@ -398,7 +398,7 @@ describe('통합 설정 Google 연결', () => {
 		fireEvent.click(screen.getByRole('button', { name: '다시 연결' }))
 
 		await waitFor(() => expect(assign).toHaveBeenCalledWith(`https://api.example.com${GOOGLE_AUTHORIZATION_PATH}`))
-		expect(bodies).toEqual([{ scopeGroups: ['calendar'] }])
+		expect(bodies).toEqual([{ scopeGroups: ['gmail', 'sheets', 'drive', 'calendar'] }])
 		// 이동하는 동안 다시 누를 수 없다.
 		expect(screen.getByRole('button', { name: '이동 중…' })).toBeDisabled()
 	})

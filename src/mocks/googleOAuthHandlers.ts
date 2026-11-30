@@ -24,7 +24,7 @@ const hasScopeGroups = (body: unknown): boolean => {
 /** Google 연결·재연결(connect)과 해제(DELETE) mock. 연결 상태의 기본값은 fixture(연결됨)를 따른다. */
 export const createGoogleOAuthHandlers = ({
 	delayMs,
-	authorizationUrl = '/api/v1/oauth2/authorize/google?scope_groups=calendar&link_token=mock-link-token',
+	authorizationUrl = '/api/v1/oauth2/authorize/google?scope_groups=gmail%2Csheets%2Cdrive%2Ccalendar&link_token=mock-link-token',
 	connectionStorage,
 }: GoogleOAuthHandlersOptions = {}): HttpHandler[] => [
 	http.post(GOOGLE_CONNECT_PATH, async ({ request }) => {
