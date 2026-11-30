@@ -1,5 +1,6 @@
 import type { NodeCatalogEntry } from '@/types/nodeCatalog'
 import { isApiError } from '@/utils/ApiError'
+import { BRANCH_IF_EVENT } from '@/utils/workflow/branchNode'
 import { parseServerDateTime } from '@/utils/workflow/parseServerDateTime'
 
 /** 실행하지 않고 수신 주소로 들어오는 첫 요청을 기다리는 테스트 방식의 event */
@@ -98,8 +99,11 @@ export const formatRemainingTime = (remainingMs: number) => {
 	return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`
 }
 
-/** 메시지 발송·HTTP 요청·AI 사용량 차감처럼 되돌릴 수 없는 일을 하는 노드인지. 실행 전에 한 번 더 확인받는다. */
-export const requiresRunConfirm = (entry: NodeCatalogEntry) => entry.kind === 'action'
+/**
+ * 메시지 발송·HTTP 요청·AI 사용량 차감처럼 되돌릴 수 없는 일을 하는 노드인지. 실행 전에 한 번 더 확인받는다.
+ * 분기 노드는 카탈로그상 action이지만 값을 비교만 해 확인하지 않는다.
+ */
+export const requiresRunConfirm = (entry: NodeCatalogEntry) => entry.kind === 'action' && entry.id !== BRANCH_IF_EVENT
 
 /**
  * `TEST_SAMPLE_MISSING` 오류가 알려 준, 먼저 테스트해야 하는 노드 id 목록.

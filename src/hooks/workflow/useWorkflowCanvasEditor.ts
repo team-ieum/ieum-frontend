@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, type MouseEvent as ReactMouseEvent } fr
 import type { NodeCatalogEntry } from '@/types/nodeCatalog'
 import type { WorkflowEdgeType, WorkflowNodeType } from '@/types/workflow'
 import type { WorkflowNodeDto } from '@/types/workflowList'
+import { applyBranchHandleRemap } from '@/utils/workflow/branchEdges'
 import { createWorkflowCanvasEdge, toWorkflowCanvasNodes } from '@/utils/workflow/mapWorkflowCanvas'
 import { createWorkflowNodeFromCatalogEntry } from '@/utils/workflow/nodeCatalog'
 import { getNodeRect, placeNewNode, placeNextNode } from '@/utils/workflow/placeNewNode'
@@ -33,6 +34,16 @@ const isFocusOutsideCanvas = (canvas: HTMLElement | null) => {
 	const active = document.activeElement
 	if (!canvas || !(active instanceof HTMLElement) || active === document.body) return false
 	return !canvas.contains(active)
+}
+
+/**
+ * 캔버스에서 새로 이은 엣지. 분기 노드 출력 핸들(conditionType)은 `sourceHandle`에도 넣는다.
+ * ReactFlow `addEdge`는 source·target·핸들이 같으면 같은 연결로 보고 버리므로, 없으면 같은 두 노드를 다른 갈래로 잇는 연결이 사라진다.
+ * id는 끝점과 무관하게 새로 만든다. 재연결은 id를 지키므로, 끝점으로 만들면 옮긴 엣지와 다시 그린 엣지의 id가 겹쳐 하나가 그려지지 않는다.
+ */
+const createManualEdge = (source: string, target: string, conditionType: string | null): WorkflowEdgeType => {
+	const edge = createWorkflowCanvasEdge({ source, target, conditionType }, `manual-${crypto.randomUUID()}`)
+	return conditionType ? { ...edge, sourceHandle: conditionType } : edge
 }
 
 type UseWorkflowCanvasEditorOptions = {
@@ -116,13 +127,12 @@ export const useWorkflowCanvasEditor = ({
 		[]
 	)
 
+	// 분기 노드의 출력 핸들 id가 곧 엣지 conditionType이다. 핸들이 하나뿐인 노드는 id가 없어 null이 된다.
 	const onConnect = useCallback<OnConnect>(
 		connection => {
 			if (!isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current)) return
-			const edge = createWorkflowCanvasEdge(
-				{ source: connection.source, target: connection.target, conditionType: null },
-				`manual-${connection.source}-${connection.target}`
-			)
+			const conditionType = connection.sourceHandle ?? null
+			const edge = createManualEdge(connection.source, connection.target, conditionType)
 			commitEdges(addEdge(edge, edgesRef.current))
 		},
 		[commitEdges]
@@ -131,7 +141,14 @@ export const useWorkflowCanvasEditor = ({
 	const onReconnect = useCallback<OnReconnect<WorkflowEdgeType>>(
 		(edge, connection) => {
 			if (!isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current, edge.id)) return
-			commitEdges(reconnectEdge(edge, connection, edgesRef.current))
+			// 핸들은 표시 단계가 conditionType으로 다시 정하므로, 옮긴 엣지의 conditionType만 새 출력 핸들로 맞춘다.
+			// 핸들 id가 없는 노드(분기 노드 밖)는 출발 노드가 그대로면 원래 값을 지키고, 다른 노드로 옮기면 비운다.
+			const conditionType =
+				connection.sourceHandle ?? (connection.source === edge.source ? (edge.data?.conditionType ?? null) : null)
+			const nextEdges = reconnectEdge(edge, connection, edgesRef.current, { shouldReplaceId: false }).map(item =>
+				item.id === edge.id ? { ...item, data: { ...item.data, conditionType } } : item
+			)
+			commitEdges(nextEdges)
 		},
 		[commitEdges]
 	)
@@ -227,10 +244,11 @@ export const useWorkflowCanvasEditor = ({
 
 	/**
 	 * 카탈로그 항목으로 만든 노드를 `sourceNodeId` 노드 오른쪽에 붙이고 `원래 → 새 노드`로 연결한다. 원래 노드의 다른 연결은 그대로 둔다.
+	 * 분기 노드면 `sourceHandle`(이을 출력 핸들 id)을 넘겨 그 갈래로 잇는다. `null`이면 이을 출력 핸들이 없는 분기 노드라 연결하지 않는다.
 	 * 고르는 사이 원래 노드가 지워졌으면 `addCatalogNode`처럼 화면 가운데에 연결 없이 붙인다. 새 노드가 화면 밖이면 그쪽으로 화면을 옮긴다.
 	 */
 	const addNextCatalogNode = useCallback(
-		(sourceNodeId: string, entry: NodeCatalogEntry) => {
+		(sourceNodeId: string, entry: NodeCatalogEntry, sourceHandle?: string | null) => {
 			const source = nodesRef.current.find(node => node.id === sourceNodeId)
 			if (!source) {
 				addCatalogNode(entry)
@@ -243,12 +261,9 @@ export const useWorkflowCanvasEditor = ({
 			const node = createWorkflowNodeFromCatalogEntry(entry, position, crypto.randomUUID())
 			appendCanvasNode(node)
 
-			const connection = { source: sourceNodeId, target: node.id }
-			if (isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current)) {
-				const edge = createWorkflowCanvasEdge(
-					{ ...connection, conditionType: null },
-					`manual-${connection.source}-${connection.target}`
-				)
+			const connection = { source: sourceNodeId, target: node.id, sourceHandle: sourceHandle ?? null }
+			if (sourceHandle !== null && isWorkflowConnectionValid(connection, nodesRef.current, edgesRef.current)) {
+				const edge = createManualEdge(connection.source, connection.target, connection.sourceHandle)
 				const nextEdges = addEdge(edge, edgesRef.current)
 				edgesRef.current = nextEdges
 				setEdges(nextEdges)
@@ -275,6 +290,20 @@ export const useWorkflowCanvasEditor = ({
 		[addCatalogNode, appendCanvasNode, onNodeAdd, reduceMotion, setEdges]
 	)
 
+	/**
+	 * 분기 노드 설정이 바뀌어 출력 핸들이 바뀌었을 때 그 노드 엣지의 conditionType을 옮기거나(값) 지운다(`null`).
+	 * 편집 문서에는 반영하지 않고 바뀐 캔버스 연결 목록을 돌려준다. 노드 변경과 한 번에 커밋해야 앞 커밋을 덮어쓰지 않기 때문이다.
+	 */
+	const remapBranchEdges = useCallback(
+		(nodeId: string, remap: ReadonlyMap<string, string | null>) => {
+			const nextEdges = applyBranchHandleRemap(edgesRef.current, nodeId, remap)
+			edgesRef.current = nextEdges
+			setEdges(nextEdges)
+			return nextEdges
+		},
+		[setEdges]
+	)
+
 	return {
 		nodes,
 		edges,
@@ -292,5 +321,6 @@ export const useWorkflowCanvasEditor = ({
 		onInit,
 		addCatalogNode,
 		addNextCatalogNode,
+		remapBranchEdges,
 	}
 }

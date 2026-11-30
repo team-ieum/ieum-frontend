@@ -3,6 +3,7 @@ import { providersQueryOptions } from '@/hooks/aiCredentials/queries/aiCredentia
 import { useNodeCatalogQuery } from '@/hooks/workflow/queries/useNodeCatalogQuery'
 import { useNodeAiOutputFields } from '@/hooks/workflow/useNodeAiOutputFields'
 import { useNodeAiTools } from '@/hooks/workflow/useNodeAiTools'
+import { useNodeBranches } from '@/hooks/workflow/useNodeBranches'
 import { useNodeReferenceCandidates } from '@/hooks/workflow/useNodeReferenceCandidates'
 import type { NodeCatalogInputField } from '@/types/nodeCatalog'
 import type { NodeFieldName } from '@/types/nodeOptions'
@@ -18,6 +19,7 @@ import { matchValidationErrorsToPaths } from '@/utils/workflow/matchValidationEr
 import { readAiToolNames } from '@/utils/workflow/aiTools'
 import { isSameNodeDefinition } from '@/utils/workflow/isSameNodeDefinition'
 import { getAppFieldRule } from '@/utils/workflow/getAppFieldRule'
+import { countMissingBranchFields, isBranchFieldHidden } from '@/utils/workflow/branchNode'
 
 /**
  * 설정 패널 본문 상태.
@@ -48,6 +50,7 @@ type UseNodeSettingsPanelOptions = {
  * 노드는 `event`가 같은 카탈로그 항목으로만 열고, 칸 값을 바꾸면 `_names`·연쇄 자식 칸을 함께 정리한 새 노드를 넘긴다.
  * AI 노드는 도구 카드(`aiTools`)도 함께 만들며, 필수 칸 개수에는 도구 안 필수 칸도 센다.
  * 출력 칸을 선언할 수 있는 AI 노드는 출력 칸 편집기(`outputFields`)와 고쳐야 할 출력 칸 수를 함께 만든다.
+ * 분기 노드는 갈래 편집기(`branches`)를 만들고, 공통 칸 목록에서 갈래 칸과 지금 모양에 맞지 않는 칸을 뺀다.
  * 칸에 넣을 출력 참조 후보(`references`)와, 이 노드 config·아래 노드의 깨진 참조도 함께 계산한다.
  * 서버 검사 오류는 그리는 칸 path에 붙이고(`validationErrorsByPath`), 어느 칸에도 붙지 않는 오류는 따로 모은다.
  */
@@ -95,6 +98,7 @@ export const useNodeSettingsPanel = ({
 	const entries = catalogQuery.data?.data.entries ?? []
 	const aiTools = useNodeAiTools({ node, entries, onNodeChange })
 	const outputFields = useNodeAiOutputFields({ node, entry, onNodeChange })
+	const branches = useNodeBranches({ node, entry, onNodeChange })
 	const { groups, context, ownTarget } = useNodeReferenceCandidates({ workflowId, node, nodes, edges, entries })
 	const referenceIssueCount = findNodeReferenceIssues(collectNodeReferences(node.config), context).length
 	const brokenReferrers = findNodesReferencingMissingOutputs(node.id, ownTarget.paths, nodes).map(item => ({
@@ -106,7 +110,9 @@ export const useNodeSettingsPanel = ({
 	// 앱 전용 규칙을 입힌 칸도 key·path는 카탈로그 칸과 같아 값 쓰기·연쇄 정리는 그대로 동작한다.
 	const fields = entry
 		? entry.inputFields
-				.filter(field => field !== aiTools?.toolsField && field !== outputFields?.field)
+				.filter(
+					field => field !== aiTools?.toolsField && field !== outputFields?.field && !isBranchFieldHidden(node, field)
+				)
 				.map(catalogField => {
 					const value = getAtPath(node, catalogField.path)
 					const rule = getAppFieldRule(entry, catalogField, value, { target: 'node', references: context })
@@ -132,6 +138,7 @@ export const useNodeSettingsPanel = ({
 					...(aiTools ? [aiTools.toolsField.path] : []),
 					...matchableTools.flatMap(tool => tool.fields.map(item => item.field.path)),
 					...(outputFields ? [outputFields.field.path] : []),
+					...(branches?.kind === 'branches' ? branches.paths : []),
 				]
 			: []
 	const matchedValidationErrors = matchValidationErrorsToPaths(validationErrors, renderedPaths)
@@ -152,8 +159,11 @@ export const useNodeSettingsPanel = ({
 		fields,
 		aiTools,
 		outputFields,
+		branches,
 		outputFieldIssueCount: outputFields?.validation.issueCount ?? 0,
-		missingRequiredCount: entry ? getMissingRequiredFields(entry, node).length + (aiTools?.missingRequiredCount ?? 0) : 0,
+		missingRequiredCount: entry
+			? getMissingRequiredFields(entry, node).length + (aiTools?.missingRequiredCount ?? 0) + countMissingBranchFields(node)
+			: 0,
 		references: { groups, context },
 		referenceIssueCount,
 		brokenReferrers,

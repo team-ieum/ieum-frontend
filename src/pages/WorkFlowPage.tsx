@@ -32,6 +32,8 @@ import type { WorkflowNodeDto } from '@/types/workflowList'
 import type { WorkflowValidationErrorDto } from '@/types/workflowValidation'
 import { isApiError } from '@/utils/ApiError'
 import { cn } from '@/utils/cn'
+import { getBranchEdgeView, pickNextBranchHandle } from '@/utils/workflow/branchEdges'
+import { getBranchHandleRemap } from '@/utils/workflow/branchNode'
 import {
 	createModelNameMap,
 	normalizeWorkflowCanvasDocument,
@@ -89,7 +91,11 @@ type WorkflowCanvasProps = {
 	onPaneClick: () => void
 	/** 마운트된 동안 캔버스의 노드 삭제 함수를 담는다. 설정 패널처럼 캔버스 밖에서 노드 삭제를 요청할 때 쓴다. */
 	deleteNodeRef: RefObject<((nodeId: string) => void) | null>
+	/** 마운트된 동안 캔버스의 분기 엣지 옮김 함수를 담는다. 설정 패널에서 갈래를 바꿔 출력 핸들이 바뀔 때 쓴다. */
+	remapBranchEdgesRef: RefObject<RemapBranchEdges | null>
 }
+
+type RemapBranchEdges = (nodeId: string, remap: ReadonlyMap<string, string | null>) => WorkflowEdgeType[]
 
 const WorkflowCanvas = ({
 	nodes,
@@ -112,6 +118,7 @@ const WorkflowCanvas = ({
 	onNodeSelect,
 	onPaneClick,
 	deleteNodeRef,
+	remapBranchEdgesRef,
 }: WorkflowCanvasProps) => {
 	const confirmNodesDelete = useNodeDeleteConfirm()
 	// ref로 넘기는 값을 editor 객체에서 꺼내 두지 않으면 lint가 editor 전체를 ref로 보고 렌더 중 접근으로 판정한다.
@@ -134,9 +141,26 @@ const WorkflowCanvas = ({
 		}
 	}, [deleteNodeRef, deleteNode])
 
+	const { remapBranchEdges } = editor
+	useEffect(() => {
+		remapBranchEdgesRef.current = remapBranchEdges
+		return () => {
+			if (remapBranchEdgesRef.current === remapBranchEdges) remapBranchEdgesRef.current = null
+		}
+	}, [remapBranchEdgesRef, remapBranchEdges])
+
+	const nodePresentation = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes])
+
 	const handleCatalogSelect = (entry: NodeCatalogEntry) => {
-		if (palette?.mode === 'next') editor.addNextCatalogNode(palette.sourceNodeId, entry)
-		else editor.addCatalogNode(entry)
+		if (palette?.mode === 'next') {
+			// 캔버스 노드 data는 마운트 때 값이라, 갈래를 바꾼 뒤에도 맞는 핸들을 고르도록 문서에서 계산한 표시용 핸들을 쓴다.
+			// 핸들이 하나도 없는 분기 노드(갈래 0개에 멈추기)는 이을 곳이 없어 null로 연결하지 않게 한다.
+			const handles = nodePresentation.get(palette.sourceNodeId)?.data.branchHandles
+			const sourceHandle = handles ? (pickNextBranchHandle(palette.sourceNodeId, handles, editor.edges) ?? null) : undefined
+			editor.addNextCatalogNode(palette.sourceNodeId, entry, sourceHandle)
+		} else {
+			editor.addCatalogNode(entry)
+		}
 		onPaletteClose()
 	}
 	const nodeActions = useMemo(
@@ -148,8 +172,6 @@ const WorkflowCanvas = ({
 		[onPaletteOpen, editor.deleteNode]
 	)
 	const isCanvasEmpty = editor.nodes.length === 0
-
-	const nodePresentation = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes])
 	const displayNodes = useMemo(
 		() =>
 			editor.nodes.map(node => {
@@ -171,11 +193,21 @@ const WorkflowCanvas = ({
 	)
 	const displayEdges = useMemo(
 		() =>
-			editor.edges.map(edge => ({
-				...edge,
-				data: { ...edge.data, flowing: isTracking && nodeStatus[edge.target] === 'running' },
-			})),
-		[editor.edges, nodeStatus, isTracking]
+			editor.edges.map(edge => {
+				const flowing = isTracking && nodeStatus[edge.target] === 'running'
+				const handles = nodePresentation.get(edge.source)?.data.branchHandles
+				if (!handles) {
+					return { ...edge, data: { ...edge.data, flowing, label: undefined, isUnmatchedBranch: undefined } }
+				}
+				// 분기 노드 엣지는 conditionType으로 출력 핸들과 라벨을 정한다. 맞는 핸들이 없으면 실행되지 않는 엣지로 알린다.
+				const view = getBranchEdgeView(edge.data?.conditionType, handles)
+				return {
+					...edge,
+					sourceHandle: view.sourceHandle,
+					data: { ...edge.data, flowing, label: view.label, isUnmatchedBranch: view.isUnmatched },
+				}
+			}),
+		[editor.edges, nodePresentation, nodeStatus, isTracking]
 	)
 
 	// React Flow는 노드에서 Enter·Space를 선택으로만 처리하고 onNodeClick을 부르지 않아 키보드로도 설정 패널을 열 수 있게 한다.
@@ -275,6 +307,7 @@ const WorkFlowPage = () => {
 	)
 	const [selectedNode, setSelectedNode] = useState<{ workflowId: string; nodeId: string } | null>(null)
 	const canvasDeleteNodeRef = useRef<((nodeId: string) => void) | null>(null)
+	const canvasRemapBranchEdgesRef = useRef<RemapBranchEdges | null>(null)
 
 	const serverDocument = useMemo<WorkflowDraftData | null>(() => {
 		if (!workflow) return null
@@ -317,6 +350,12 @@ const WorkFlowPage = () => {
 		handleNodesRemove(nodeIds, edges)
 		// 패널은 문서에서 노드가 사라지면 저절로 닫히지만, 고른 노드 id가 남으면 같은 id 노드가 다시 생길 때 패널이 다시 열린다.
 		if (selectedNode && nodeIds.includes(selectedNode.nodeId)) setSelectedNode(null)
+	}
+	// 갈래를 지우거나 '여기서 멈추기'로 바꿔 사라진 핸들의 연결은 지우고, 갈래 방식으로 바꾸면 참·거짓 연결을 새 핸들로 옮긴다.
+	const handleSettingsNodeChange = (nextNode: WorkflowNodeDto) => {
+		const remap = settingsNode ? getBranchHandleRemap(settingsNode, nextNode) : undefined
+		const nextEdges = remap?.size ? canvasRemapBranchEdgesRef.current?.(nextNode.id, remap) : undefined
+		handleNodeUpdate(nextNode, nextEdges)
 	}
 	const closeNodeSettings = () => {
 		setSelectedNode(null)
@@ -409,6 +448,7 @@ const WorkFlowPage = () => {
 						onNodeSelect={nodeId => workflowId && setSelectedNode({ workflowId, nodeId })}
 						onPaneClick={() => setSelectedNode(null)}
 						deleteNodeRef={canvasDeleteNodeRef}
+						remapBranchEdgesRef={canvasRemapBranchEdgesRef}
 					/>
 				) : null}
 				<WorkflowValidationBanner errors={validation.globalErrors} />
@@ -420,7 +460,7 @@ const WorkFlowPage = () => {
 						node={settingsNode}
 						nodes={document?.nodes ?? []}
 						edges={document?.edges ?? []}
-						onNodeChange={handleNodeUpdate}
+						onNodeChange={handleSettingsNodeChange}
 						validationErrors={validation.errorsByNodeId.get(settingsNode.id) ?? EMPTY_VALIDATION_ERRORS}
 						validatedNode={validation.validatedNodes?.find(node => node.id === settingsNode.id)}
 						onNodeOpen={nodeId => workflowId && setSelectedNode({ workflowId, nodeId })}

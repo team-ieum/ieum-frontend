@@ -9,6 +9,7 @@ import { getWorkflowNodeMeta } from '@/constants/workflow/workflowNode'
 import { useNodeCatalogQuery } from '@/hooks/workflow/queries/useNodeCatalogQuery'
 import type { NodeCatalogEntry, NodePaletteMode } from '@/types/nodeCatalog'
 import { cn } from '@/utils/cn'
+import { withBranchPalettePresets } from '@/utils/workflow/branchNode'
 import { groupNodeCatalogEntries, type NodeCatalogAppGroup } from '@/utils/workflow/nodeCatalog'
 
 const SKELETON_ROW_COUNT = 6
@@ -75,7 +76,9 @@ const NodeCatalogPalette = ({ mode = 'all', onSelect, onClose }: NodeCatalogPale
 	}, [])
 
 	const appGroups = catalogQuery.data
-		? groupNodeCatalogEntries(catalogQuery.data.data.entries.filter(entry => kinds.includes(entry.kind)))
+		? groupNodeCatalogEntries(
+				withBranchPalettePresets(catalogQuery.data.data.entries.filter(entry => kinds.includes(entry.kind)))
+			)
 		: []
 	const selectedGroup = appGroups.find(group => group.app === selectedApp)
 
@@ -122,7 +125,8 @@ const NodeCatalogPalette = ({ mode = 'all', onSelect, onClose }: NodeCatalogPale
 							</h3>
 							<ul className='m-0 flex list-none flex-col gap-0.5 p-0'>
 								{kindGroup.entries.map(entry => (
-									<li key={entry.id}>
+									// 프리셋은 원래 항목과 event(id)가 같아 이름까지 묶어 구분한다.
+									<li key={`${entry.id}:${entry.title}`}>
 										<button
 											type='button'
 											onClick={() => onSelect(entry)}

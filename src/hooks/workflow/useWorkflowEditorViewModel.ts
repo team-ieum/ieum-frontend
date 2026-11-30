@@ -137,12 +137,14 @@ export const useWorkflowEditorViewModel = ({
 	)
 
 	// 설정 폼 입력은 노드를 통째로 바꾸지만 캔버스는 다시 마운트하지 않아 입력 중인 칸의 포커스를 지킨다.
+	// 분기 노드 갈래가 바뀌어 연결도 바뀌면 캔버스가 바꾼 최신 연결 목록(`edges`)을 같은 커밋에 싣는다.
 	const handleNodeUpdate = useCallback(
-		(nextNode: WorkflowNodeDto) => {
+		(nextNode: WorkflowNodeDto, edges?: WorkflowEdgeType[]) => {
 			if (!document) return
 			commitDocument({
 				...document,
 				nodes: document.nodes.map(node => (node.id === nextNode.id ? nextNode : node)),
+				edges: edges ? toWorkflowEdgeDtos(edges) : document.edges,
 			})
 		},
 		[commitDocument, document]

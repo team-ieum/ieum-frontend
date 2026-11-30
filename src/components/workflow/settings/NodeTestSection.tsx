@@ -1,5 +1,6 @@
 import SkeletonPulse from '@/components/common/SkeletonPulse'
 import Spinner from '@/components/common/Spinner'
+import BranchTestDetailList from '@/components/workflow/settings/BranchTestDetailList'
 import ManualRunInputField from '@/components/workflow/settings/ManualRunInputField'
 import WebhookAddressBox from '@/components/workflow/settings/WebhookAddressBox'
 import { useNodeTest } from '@/hooks/workflow/useNodeTest'
@@ -7,6 +8,7 @@ import type { NodeCatalogEntry } from '@/types/nodeCatalog'
 import type { NodeTestResult } from '@/types/nodeTest'
 import type { WorkflowNodeDto } from '@/types/workflowList'
 import { cn } from '@/utils/cn'
+import type { BranchTestDetailView } from '@/utils/workflow/branchTestDetail'
 import { formatServerDateTime } from '@/utils/workflow/formatServerDateTime'
 import { getNodeTestFailureMessage } from '@/utils/workflow/nodeTest'
 
@@ -36,7 +38,15 @@ const ResultSkeleton = () => (
 	</div>
 )
 
-const TestResult = ({ result, isOutdated }: { result: NodeTestResult; isOutdated: boolean }) => {
+type TestResultProps = {
+	result: NodeTestResult
+	isOutdated: boolean
+	/** SUCCESS 출력 중 화면에 보여 줄 부분 */
+	output?: Record<string, unknown>
+	branchDetail?: BranchTestDetailView
+}
+
+const TestResult = ({ result, isOutdated, output, branchDetail }: TestResultProps) => {
 	const badge = STATUS_BADGE[result.status]
 	return (
 		<div className='flex flex-col gap-2'>
@@ -54,9 +64,10 @@ const TestResult = ({ result, isOutdated }: { result: NodeTestResult; isOutdated
 					aria-label='테스트 출력'
 					className='m-0 max-h-40 overflow-auto rounded-lg bg-neutral-50 p-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-neutral-700'
 				>
-					{JSON.stringify(result.output ?? {}, null, 2)}
+					{JSON.stringify(output ?? {}, null, 2)}
 				</pre>
 			) : null}
+			{result.status === 'SUCCESS' && branchDetail ? <BranchTestDetailList detail={branchDetail} /> : null}
 			{result.status === 'FAILED' ? (
 				<p className='m-0 text-xs leading-relaxed text-danger-700'>{getNodeTestFailureMessage(result.error)}</p>
 			) : null}
@@ -74,6 +85,8 @@ const NodeTestSection = ({ workflowId, node, entry, nodes, onNodeOpen, savedNode
 		run,
 		isRunning,
 		result,
+		visibleOutput,
+		branchDetail,
 		isSampleLoading,
 		isSampleError,
 		retrySample,
@@ -133,7 +146,7 @@ const NodeTestSection = ({ workflowId, node, entry, nodes, onNodeOpen, savedNode
 			)
 		}
 		if (!result) return <p className='m-0 text-xs text-neutral-500'>아직 테스트하지 않았어요.</p>
-		return <TestResult result={result} isOutdated={isOutdated} />
+		return <TestResult result={result} isOutdated={isOutdated} output={visibleOutput} branchDetail={branchDetail} />
 	}
 
 	const getRunLabel = () => {

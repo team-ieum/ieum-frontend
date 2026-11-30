@@ -559,3 +559,119 @@ export const emptyNodeCatalogResponse = {
 	...nodeCatalogResponse,
 	data: { entries: [] },
 } satisfies NodeCatalogResponse
+
+const BRANCH_OPERATOR_CHOICES = [
+	{ id: 'equals', name: '같음' },
+	{ id: 'contains', name: '포함' },
+	{ id: 'greaterThan', name: '보다 큼' },
+	{ id: 'isEmpty', name: '비어 있음' },
+]
+const LEGACY_BRANCH_DESCRIPTION = "옛 방식이에요. '갈래'를 채우면 이 칸은 쓰지 않아요."
+
+/**
+ * 분기 노드(`branch.if`) 항목. 카탈로그 `events/branch/if.json`을 줄였다(비교 방식 선택지 일부만).
+ * 기본 카탈로그 목록(`nodeCatalogEntriesFixture`)에는 넣지 않아, 분기 노드 테스트가 필요한 곳에서만 쓴다.
+ */
+export const branchIfEntryFixture = {
+	id: 'branch.if',
+	kind: 'action',
+	provider: 'ieum',
+	app: 'branch',
+	appTitle: '조건 분기',
+	nodeType: 'CONDITION',
+	title: '조건 분기',
+	description: '조건에 맞는 갈래로 길을 나눠요. 맞을 때만 계속하게도 할 수 있어요.',
+	fixed: { type: 'CONDITION', event: 'branch.if', config: {} },
+	inputFields: [
+		{
+			key: 'operator',
+			title: '비교 방식',
+			type: 'string',
+			ref: false,
+			choices: BRANCH_OPERATOR_CHOICES,
+			description: LEGACY_BRANCH_DESCRIPTION,
+			path: 'config.operator',
+		},
+		{ key: 'left', title: '비교할 값', type: 'string', description: LEGACY_BRANCH_DESCRIPTION, path: 'config.left' },
+		{ key: 'right', title: '기준값', type: 'string', description: LEGACY_BRANCH_DESCRIPTION, path: 'config.right' },
+		{
+			key: 'branches',
+			title: '갈래',
+			type: 'object',
+			list: true,
+			path: 'config.branches',
+			children: [
+				{ key: 'key', title: '갈래 id', type: 'string', required: true, ref: false },
+				{ key: 'name', title: '갈래 이름', type: 'string', required: true, ref: false },
+				{
+					key: 'match',
+					title: '조건 묶기',
+					type: 'string',
+					ref: false,
+					default: 'all',
+					choices: [
+						{ id: 'all', name: '모두 맞아야' },
+						{ id: 'any', name: '하나라도 맞으면' },
+					],
+				},
+				{
+					key: 'rules',
+					title: '조건',
+					type: 'object',
+					list: true,
+					required: true,
+					children: [
+						{ key: 'left', title: '비교할 값', type: 'string', required: true },
+						{
+							key: 'operator',
+							title: '비교 방식',
+							type: 'string',
+							required: true,
+							ref: false,
+							choices: BRANCH_OPERATOR_CHOICES,
+						},
+						{ key: 'right', title: '기준값', type: 'string' },
+					],
+				},
+			],
+		},
+		{
+			key: 'pick',
+			title: '여러 갈래가 맞으면',
+			type: 'string',
+			ref: false,
+			default: 'first',
+			choices: [
+				{ id: 'first', name: '첫 번째만' },
+				{ id: 'all', name: '맞는 갈래 전부' },
+			],
+			path: 'config.pick',
+		},
+		{
+			key: 'otherwise',
+			title: '아무 갈래도 안 맞으면',
+			type: 'string',
+			ref: false,
+			default: 'branch',
+			choices: [
+				{ id: 'branch', name: '그 외 갈래로' },
+				{ id: 'stop', name: '여기서 멈추기' },
+			],
+			path: 'config.otherwise',
+		},
+		{
+			key: 'caseSensitive',
+			title: '대소문자 구분',
+			type: 'boolean',
+			ref: false,
+			default: false,
+			path: 'config.caseSensitive',
+		},
+	],
+	outputFields: [
+		{ key: 'branch', title: '갈래', type: 'string' },
+		{ key: 'branches', title: '고른 갈래들', type: 'string', list: true },
+		{ key: 'matched', title: '맞은 갈래 있음', type: 'boolean' },
+		{ key: 'result', title: '조건 결과', type: 'boolean' },
+	],
+} satisfies NodeCatalogEntry

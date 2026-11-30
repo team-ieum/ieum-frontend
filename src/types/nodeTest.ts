@@ -17,6 +17,8 @@ export type NodeTestResult = {
 	testedAt?: string
 	/** LISTENING 만료 시각 */
 	expiresAt?: string
+	/** 분기 노드 테스트 직후에만 오는 판단 근거. 모양은 `toBranchTestDetailView`가 확인한다. 최신 샘플 조회에는 없다. */
+	detail?: unknown
 }
 
 export type NodeTestRequest = {

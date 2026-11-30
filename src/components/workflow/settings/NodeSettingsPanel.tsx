@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import SkeletonPulse from '@/components/common/SkeletonPulse'
 import AiOutputFieldsSection from '@/components/workflow/settings/AiOutputFieldsSection'
 import AiToolsSection from '@/components/workflow/settings/AiToolsSection'
+import BranchEditorSection from '@/components/workflow/settings/BranchEditorSection'
 import NodeSettingsField from '@/components/workflow/settings/NodeSettingsField'
 import NodeTestSection from '@/components/workflow/settings/NodeTestSection'
 import { NodeTypeIcon } from '@/components/workflow/WorkflowNode'
@@ -80,6 +81,7 @@ const NodeSettingsPanel = ({
 		fields,
 		aiTools,
 		outputFields,
+		branches,
 		outputFieldIssueCount,
 		missingRequiredCount,
 		references,
@@ -154,7 +156,7 @@ const NodeSettingsPanel = ({
 			)
 		}
 
-		if (fields.length === 0 && !aiTools && !outputFields) {
+		if (fields.length === 0 && !aiTools && !outputFields && !branches) {
 			return <p className='m-0 p-4 text-sm text-neutral-500'>설정할 칸이 없어요.</p>
 		}
 
@@ -196,6 +198,14 @@ const NodeSettingsPanel = ({
 							))}
 						</ul>
 					</div>
+				) : null}
+				{/* 카탈로그 순서상 갈래 칸이 '여러 갈래가 맞으면'·'아무 갈래도 안 맞으면' 칸보다 앞이다. */}
+				{branches ? (
+					<BranchEditorSection
+						branches={branches}
+						references={references}
+						validationErrorsByPath={validationErrorsByPath}
+					/>
 				) : null}
 				{fields.map(({ field, value, name, options, notice }) => (
 					<NodeSettingsField
