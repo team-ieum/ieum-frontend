@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { queryKeys } from '@/constants/queryKeys'
@@ -23,11 +23,22 @@ export const useIntegrationOAuthReturn = () => {
 	const [searchParams, setSearchParams] = useSearchParams()
 	const queryClient = useQueryClient()
 	const openModal = useModalStore(state => state.open)
+	// 쿼리를 지우면 아래 effect가 다시 실행되므로 effect cleanup이 아니라 mount 수명으로 안내 여부를 판단한다.
+	const isMountedRef = useRef(false)
+
+	useEffect(() => {
+		isMountedRef.current = true
+		return () => {
+			isMountedRef.current = false
+		}
+	}, [])
 
 	const handleOAuthReturn = useCallback(
 		async (params: URLSearchParams, pathname = '') => {
 			const provider = detectOAuthProvider(pathname, params)
 			await queryClient.invalidateQueries({ queryKey: queryKeys.oauthConnections.list() })
+			// 연결 목록을 다시 읽는 사이 다른 화면으로 떠났으면 그 화면에 안내를 띄우지 않는다.
+			if (!isMountedRef.current) return
 
 			const modalMessage = getOAuthReturnMessage(params, provider)
 			if (modalMessage) openModal(modalMessage.title, modalMessage.message)
@@ -39,6 +50,8 @@ export const useIntegrationOAuthReturn = () => {
 		async (params: URLSearchParams) => {
 			// 설치 화면에서 전체 페이지로 돌아오므로 레포 options 캐시는 비어 있다. 연결 목록만 다시 읽는다.
 			await queryClient.invalidateQueries({ queryKey: queryKeys.oauthConnections.list() })
+			if (!isMountedRef.current) return
+
 			const modalMessage = getGithubAppSetupReturnMessage(params)
 			openModal(modalMessage.title, modalMessage.message)
 		},

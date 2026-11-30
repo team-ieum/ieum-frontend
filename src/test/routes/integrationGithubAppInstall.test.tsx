@@ -10,6 +10,12 @@ import { server } from '@/mocks/server'
 import { createTestQueryClient } from '@/test/createTestQueryClient'
 import { renderAppRoute } from '@/test/renderAppRoute'
 
+// jsdom에서는 route 전환 exit 애니메이션이 끝나지 않아 떠난 화면이 언마운트되지 않으므로 전환을 뺀다.
+vi.mock('@/components/routing/RouteTransition', async () => {
+	const { Outlet } = await import('react-router')
+	return { RouteTransition: Outlet }
+})
+
 const CONNECTION = oauthConnectionsResponse.data[0]
 const DETAIL_PATH = `/inter-setting?serviceId=oauth-${CONNECTION.id}`
 
@@ -150,5 +156,39 @@ describe('GitHub 앱 설치 복귀', () => {
 		const dialog = await screen.findByRole('dialog', { name: title })
 		expect(within(dialog).getByText(message)).toBeInTheDocument()
 		await waitFor(() => expect(router.state.location.search).toBe('?tab=connected'))
+	})
+
+	it.each([
+		['GitHub 앱 설치', '/inter-setting?installation_id=123&setup_action=install'],
+		['OAuth 연결', '/inter-setting?connected=slack'],
+	])('%s 복귀 뒤 연결 목록을 다시 읽는 사이 다른 화면으로 떠나면 안내를 띄우지 않는다', async (_, path) => {
+		let release!: () => void
+		const gate = new Promise<void>(resolve => {
+			release = resolve
+		})
+		const requests = vi.fn()
+		server.use(
+			http.get('*/api/v1/oauth/connections', async () => {
+				requests()
+				// 첫 조회는 바로 돌려주고, 복귀 처리가 부른 재조회만 붙잡는다.
+				if (requests.mock.calls.length > 1) await gate
+				return HttpResponse.json(oauthConnectionsResponse)
+			})
+		)
+		const queryClient = createTestQueryClient()
+		// 전체 페이지로 복귀하면 연결 목록 조회가 시작되기 전에 무효화가 끝나 안내가 바로 뜬다.
+		// 재조회를 기다리는 경우를 만들려고 목록을 먼저 받은 화면에서 복귀 쿼리로 이동한다.
+		const { router } = renderAppRoute('/inter-setting', { queryClient })
+		await waitFor(() => expect(queryClient.getQueryState(queryKeys.oauthConnections.list())?.status).toBe('success'))
+
+		await act(async () => router.navigate(path))
+		await waitFor(() => expect(requests).toHaveBeenCalledTimes(2))
+		await act(async () => router.navigate('/main'))
+		release()
+
+		// 안내 여부는 재조회가 끝난 뒤에 정해지므로, 재조회 완료와 그 뒤 microtask까지 기다린 다음 부재를 확인한다.
+		await waitFor(() => expect(queryClient.getQueryState(queryKeys.oauthConnections.list())?.fetchStatus).toBe('idle'))
+		await act(async () => {})
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 	})
 })
