@@ -4,6 +4,7 @@ import type { IntegrationBrand } from '@/types/integration'
 import type { NodeCatalogEntry, NodeCatalogKind } from '@/types/nodeCatalog'
 import type { WorkflowNodeKind } from '@/types/workflowCommon'
 import type { WorkflowNodeDto } from '@/types/workflowList'
+import { BRANCH_IF_EVENT, createBranchNodeConfig } from '@/utils/workflow/branchNode'
 
 type NodeCatalogKindGroup = {
 	kind: NodeCatalogKind
@@ -50,6 +51,7 @@ export const groupNodeCatalogEntries = (entries: NodeCatalogEntry[]): NodeCatalo
 /**
  * 카탈로그 항목의 `fixed` 뼈대를 복사해 저장할 새 노드를 만든다.
  * 칸 값은 채우지 않으며(0-D 설정 폼 몫), 항목 config는 노드마다 독립되도록 깊은 복사한다.
+ * 분기 노드는 갈래 key를 노드마다 새로 만든다(`createBranchNodeConfig`).
  */
 export const createWorkflowNodeFromCatalogEntry = (
 	entry: NodeCatalogEntry,
@@ -62,5 +64,5 @@ export const createWorkflowNodeFromCatalogEntry = (
 	type: entry.fixed.type,
 	label: entry.title,
 	position,
-	config: structuredClone(entry.fixed.config),
+	config: entry.id === BRANCH_IF_EVENT ? createBranchNodeConfig(entry.fixed.config) : structuredClone(entry.fixed.config),
 })

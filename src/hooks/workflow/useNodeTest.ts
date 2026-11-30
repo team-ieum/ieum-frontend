@@ -20,6 +20,7 @@ import {
 	requiresRunConfirm,
 } from '@/utils/workflow/nodeTest'
 import { isSameJsonValue, isSameNodeDefinition } from '@/utils/workflow/isSameNodeDefinition'
+import { toBranchTestDetailView, toVisibleNodeOutput } from '@/utils/workflow/branchTestDetail'
 
 type UseNodeTestOptions = {
 	workflowId: string
@@ -108,6 +109,7 @@ export const useNodeTest = ({ workflowId, node, entry, nodes, savedNode }: UseNo
 	}
 
 	const testedResult = lastRun?.result
+	const result = testedResult ?? sampleQuery.data
 	const missingNodeIds = getMissingSampleNodeIds(mutation.error)
 	const missingNodes: MissingSampleNode[] = missingNodeIds.map(id => ({
 		id,
@@ -119,7 +121,11 @@ export const useNodeTest = ({ workflowId, node, entry, nodes, savedNode }: UseNo
 		run,
 		isRunning: mutation.isPending,
 		/** 이 패널에서 마지막으로 받은 결과, 없으면 서버의 최신 샘플. `null`은 아직 테스트하지 않은 노드다. */
-		result: testedResult ?? sampleQuery.data,
+		result,
+		/** 화면에 보여 줄 SUCCESS 출력. 분기 노드의 엔진 예약 키(`_branchKeys`)를 뺀다. */
+		visibleOutput: result?.status === 'SUCCESS' ? toVisibleNodeOutput(result.output ?? {}) : undefined,
+		/** 이 패널에서 실행한 분기 노드 테스트의 판단 근거. 서버 샘플에는 없어 패널에서 실행한 결과에만 있다. */
+		branchDetail: testedResult ? toBranchTestDetailView(testedResult.detail, entry) : undefined,
 		isSampleLoading: !testedResult && sampleQuery.isPending,
 		isSampleError: !testedResult && sampleQuery.isError,
 		retrySample: () => void sampleQuery.refetch(),

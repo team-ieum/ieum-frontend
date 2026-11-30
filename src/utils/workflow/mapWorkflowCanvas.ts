@@ -9,6 +9,7 @@ import type { NodeCatalogEntry } from '@/types/nodeCatalog'
 import type { WorkflowEdgeType, WorkflowNodeStatus, WorkflowNodeType, WorkflowTechnicalDetail } from '@/types/workflow'
 import type { NodeExecutionStatus } from '@/types/workflowExecution'
 import type { WorkflowEdgeDto, WorkflowNodeDto } from '@/types/workflowList'
+import { countMissingBranchFields, getBranchHandles, readBranches } from '@/utils/workflow/branchNode'
 import { describeCron } from '@/utils/workflow/describeCron'
 import { getMissingRequiredFields } from '@/utils/workflow/nodeFieldValue'
 
@@ -82,7 +83,13 @@ export const toWorkflowTechnicalDetails = ({
 	}
 
 	if (nodeType === 'CONDITION') {
-		details.push(createDetail(config, 'operator', '비교 방식', value => formatKnownValue(value, CONDITION_OPERATOR_LABELS)))
+		// 갈래가 있는 분기 노드는 레거시 비교 방식 칸을 쓰지 않으므로 갈래 수를 보여 준다.
+		const branches = readBranches(config)
+		details.push(
+			branches
+				? { label: '갈래', value: `${branches.length}개` }
+				: createDetail(config, 'operator', '비교 방식', value => formatKnownValue(value, CONDITION_OPERATOR_LABELS))
+		)
 	}
 
 	if (nodeType === 'AI') {
@@ -198,7 +205,10 @@ export const toWorkflowCanvasNodes = (
 				modelId,
 				modelName: modelId ? (modelNames.get(modelId) ?? modelId) : undefined,
 				isOutsideCatalog,
-				missingRequiredCount: catalogEntry ? getMissingRequiredFields(catalogEntry, dto).length : 0,
+				missingRequiredCount: catalogEntry
+					? getMissingRequiredFields(catalogEntry, dto).length + countMissingBranchFields(dto)
+					: 0,
+				branchHandles: getBranchHandles(dto),
 				status: 'idle',
 				technicalMode,
 			},

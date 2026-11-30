@@ -1,6 +1,6 @@
-import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react'
 import { motion } from 'framer-motion'
-import { useContext, type CSSProperties } from 'react'
+import { useContext, useEffect, useRef, type CSSProperties } from 'react'
 import {
 	Blocks,
 	Bot,
@@ -22,6 +22,7 @@ import { getAppIcon, getBrandConfig } from '@/constants/integration/brandConfig'
 import { getWorkflowNodeMeta, WORKFLOW_NODE_STATUS } from '@/constants/workflow/workflowNode'
 import type { IntegrationBrand } from '@/types/integration'
 import type { WorkflowNodeIconKey, WorkflowNodeStatus, WorkflowNodeType } from '@/types/workflow'
+import type { BranchHandle } from '@/types/workflowBranch'
 import { cn } from '@/utils/cn'
 
 const STATUS_CLASS: Record<WorkflowNodeStatus, string> = {
@@ -90,6 +91,64 @@ const StatusIcon = ({ status }: { status: WorkflowNodeStatus }) => {
 	return <CircleDashed size={14} aria-hidden='true' />
 }
 
+type BranchHandleListProps = {
+	nodeId: string
+	/** 위에서부터 보여 줄 갈래 출력 핸들. */
+	handles: BranchHandle[]
+}
+
+/**
+ * 분기 노드의 갈래 줄과 줄마다의 출력 핸들. 핸들 id가 그 핸들에서 그린 엣지의 conditionType이다.
+ * ReactFlow는 노드 크기가 바뀔 때만 핸들 위치를 다시 재므로, 갈래 방식으로 바꾸기·순서 이동처럼 줄 수가 같은 채
+ * 핸들이 바뀌면 옛 위치를 써서 엣지가 사라지거나 다른 줄에 붙는다. 그래서 핸들 id 순서가 바뀔 때마다 다시 재게 한다.
+ * 처음 그릴 때는 ReactFlow가 스스로 재므로 부르지 않는다. 마운트 때 부르면 개발 모드 StrictMode의 effect 재실행이
+ * 다른 노드를 재기 전에 fitView를 먼저 끝내, 화면이 이 노드에만 맞춰진다.
+ */
+const BranchHandleList = ({ nodeId, handles }: BranchHandleListProps) => {
+	const updateNodeInternals = useUpdateNodeInternals()
+	const handleIds = handles.map(handle => handle.id).join('\n')
+	const measuredHandleIdsRef = useRef(handleIds)
+	useEffect(() => {
+		if (measuredHandleIdsRef.current === handleIds) return
+		measuredHandleIdsRef.current = handleIds
+		updateNodeInternals(nodeId)
+	}, [nodeId, handleIds, updateNodeInternals])
+
+	// 갈래 0개에 '여기서 멈추기'면 출력 핸들이 없어 ReactFlow가 남은 '갈래 없음' 연결의 시작점을 못 찾고 그 연결을 그리지 않는다.
+	// 새 연결은 받지 않는 보이지 않는 앵커를 둬 그 연결과 경고 라벨이 계속 보이게 한다.
+	if (handles.length === 0) {
+		return (
+			<Handle
+				type='source'
+				position={Position.Right}
+				isConnectable={false}
+				aria-hidden='true'
+				className='pointer-events-none! opacity-0!'
+			/>
+		)
+	}
+
+	return (
+		<ul aria-label='갈래' className='m-0 flex list-none flex-col gap-0.5 border-t border-neutral-200 p-0 py-1.5'>
+			{handles.map(handle => (
+				// 핸들은 이 줄의 오른쪽 끝(노드 테두리 안쪽)에 붙는다.
+				<li key={handle.id} className='relative flex min-h-6 items-center justify-end pr-4 pl-[0.85rem]'>
+					<span className='min-w-0 truncate typo-caption2_bold text-(--node-color)' title={handle.label}>
+						{handle.label}
+					</span>
+					<Handle
+						type='source'
+						id={handle.id}
+						position={Position.Right}
+						className={HANDLE_CLASS}
+						aria-label={`${handle.label} 갈래 출력`}
+					/>
+				</li>
+			))}
+		</ul>
+	)
+}
+
 const WorkflowNode = ({ id, data, selected }: NodeProps<WorkflowNodeType>) => {
 	const status = WORKFLOW_NODE_STATUS[data.status]
 	const nodeMeta = getWorkflowNodeMeta(data.nodeType)
@@ -109,7 +168,8 @@ const WorkflowNode = ({ id, data, selected }: NodeProps<WorkflowNodeType>) => {
 			)}
 		>
 			{data.role === 'trigger' ? null : <Handle type='target' position={Position.Left} className={HANDLE_CLASS} />}
-			<Handle type='source' position={Position.Right} className={HANDLE_CLASS} />
+			{/* 분기 노드는 갈래 줄마다 출력 핸들을 따로 둔다. */}
+			{data.branchHandles ? null : <Handle type='source' position={Position.Right} className={HANDLE_CLASS} />}
 			{actions ? (
 				<button
 					type='button'
@@ -259,6 +319,8 @@ const WorkflowNode = ({ id, data, selected }: NodeProps<WorkflowNodeType>) => {
 					</span>
 				) : null}
 			</div>
+
+			{data.branchHandles ? <BranchHandleList nodeId={id} handles={data.branchHandles} /> : null}
 		</motion.article>
 	)
 }

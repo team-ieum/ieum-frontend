@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { WorkflowEdgeType } from '@/types/workflow'
+import type { RemapBranchEdges } from '@/types/workflowBranch'
 import type { WorkflowNodeDto } from '@/types/workflowList'
+import { getBranchHandleRemap } from '@/utils/workflow/branchNode'
 import { normalizeWorkflowCanvasDocument, toWorkflowEdgeDtos } from '@/utils/workflow/mapWorkflowCanvas'
 import {
 	inspectWorkflowDraft,
@@ -137,12 +139,18 @@ export const useWorkflowEditorViewModel = ({
 	)
 
 	// 설정 폼 입력은 노드를 통째로 바꾸지만 캔버스는 다시 마운트하지 않아 입력 중인 칸의 포커스를 지킨다.
+	// 분기 노드 출력 핸들이 바뀌면(갈래 삭제, 멈추기, 갈래 방식으로 바꾸기) 캔버스 연결을 `remapCanvasEdges`로 옮기고,
+	// 캔버스가 돌려준 최신 연결 목록을 노드와 같은 커밋에 싣는다. 따로 커밋하면 뒤 커밋이 앞 커밋을 덮어쓴다.
 	const handleNodeUpdate = useCallback(
-		(nextNode: WorkflowNodeDto) => {
+		(nextNode: WorkflowNodeDto, remapCanvasEdges?: RemapBranchEdges) => {
 			if (!document) return
+			const previous = document.nodes.find(node => node.id === nextNode.id)
+			const remap = previous ? getBranchHandleRemap(previous, nextNode) : undefined
+			const edges = remap?.size && remapCanvasEdges ? remapCanvasEdges(nextNode.id, remap) : undefined
 			commitDocument({
 				...document,
 				nodes: document.nodes.map(node => (node.id === nextNode.id ? nextNode : node)),
+				edges: edges ? toWorkflowEdgeDtos(edges) : document.edges,
 			})
 		},
 		[commitDocument, document]
