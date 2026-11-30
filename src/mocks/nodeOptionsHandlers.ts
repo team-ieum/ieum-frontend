@@ -57,6 +57,13 @@ const discordChannelsByGuild: Record<string, NodeOption[]> = {
 	'1500000000000000000': [{ id: '1500000000000000001', name: '#공지' }],
 }
 
+const spreadsheets: NodeOption[] = [{ id: 'sheet-abc', name: '고객 명단' }]
+// 실제 응답처럼 워크시트 id는 sheetId 문자열이고 첫 탭은 "0"이다.
+const worksheets: NodeOption[] = [
+	{ id: '0', name: 'Sheet1' },
+	{ id: '1', name: '매출' },
+]
+
 const getOptionsPage = (source: string, params: URLSearchParams): NodeOptionsPage => {
 	if (source === 'google.calendars')
 		return {
@@ -68,13 +75,15 @@ const getOptionsPage = (source: string, params: URLSearchParams): NodeOptionsPag
 	if (source === 'google.writable_calendars') return writableCalendarPages[params.get('cursor') ?? 'first'] ?? { items: [] }
 	if (source === 'google.events') return { items: eventsByCalendar[params.get('calendar_id') ?? ''] ?? [] }
 	if (source === 'slack.channels') return slackChannelPages[params.get('cursor') ?? 'first'] ?? { items: [] }
+	if (source === 'google.spreadsheets') return { items: spreadsheets }
+	if (source === 'google.worksheets') return { items: params.get('spreadsheet_id') ? worksheets : [] }
 	if (source === 'discord.guilds') return { items: discordGuilds }
 	if (source === 'discord.channels') return { items: discordChannelsByGuild[params.get('guild_id') ?? ''] ?? [] }
 	return { items: [] }
 }
 
 /**
- * 노드 설정 드롭다운 목록(options API) mock. Google Calendar·Slack 채널·Discord 서버·채널 공급원만 항목을 주고 나머지는 빈 목록이다.
+ * 노드 설정 드롭다운 목록(options API) mock. Google Calendar·Sheets(스프레드시트·워크시트)·Slack 채널·Discord 서버·채널 공급원만 항목을 주고 나머지는 빈 목록이다.
  * 단위 테스트는 공급원별 응답을 `server.use`로 덮어쓴다.
  */
 export const createNodeOptionsHandlers = ({ delayMs }: NodeOptionsHandlersOptions = {}): HttpHandler[] => [

@@ -39,6 +39,13 @@ export type NodeCatalogField = {
 	/** `{app}.{resource}` 형식의 options 공급원. */
 	optionsSource?: string
 	optionsInputs?: string[]
+	/**
+	 * `type: dict` 칸의 안쪽 칸 목록을 주는 공급원(`{app}.{resource}`).
+	 * 목록은 fields API(`/integrations/{app}/fields/{resource}`)에서 받고, 응답 칸도 이 타입과 같은 모양이다.
+	 */
+	fieldsSource?: string
+	/** fields API 요청에 실을 같은 항목의 칸 key. 규칙은 `optionsInputs`와 같다. */
+	fieldsInputs?: string[]
 	children?: NodeCatalogField[]
 }
 

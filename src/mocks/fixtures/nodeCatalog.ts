@@ -675,3 +675,57 @@ export const branchIfEntryFixture = {
 		{ key: 'result', title: '조건 결과', type: 'boolean' },
 	],
 } satisfies NodeCatalogEntry
+
+/**
+ * Sheets '시트에 행 추가'(`google_sheets.append`) 항목. 카탈로그 `events/google_sheets/append.json`을 줄였다(입력값 해석 칸 제외).
+ * 기본 카탈로그 목록(`nodeCatalogEntriesFixture`)에는 넣지 않아, 동적 칸 테스트가 필요한 곳에서만 쓴다.
+ */
+export const googleSheetsAppendEntryFixture = {
+	id: 'google_sheets.append',
+	kind: 'action',
+	provider: 'google',
+	app: 'google_sheets',
+	appTitle: 'Google Sheets',
+	toolKey: 'builtin:google_sheets_append',
+	nodeType: 'ACTION',
+	title: '시트에 행 추가',
+	description: '표 끝에 한 행을 추가해요.',
+	fixed: { type: 'ACTION', event: 'google_sheets.append', config: { brand: 'google' } },
+	inputFields: [
+		{
+			key: 'spreadsheet_id',
+			title: '스프레드시트',
+			type: 'string',
+			required: true,
+			ref: false,
+			description: '대상 스프레드시트',
+			optionsSource: 'google.spreadsheets',
+			path: 'config.spreadsheet_id',
+		},
+		{
+			key: 'sheet_id',
+			title: '워크시트',
+			type: 'string',
+			required: true,
+			ref: false,
+			description: '대상 워크시트(탭)',
+			optionsSource: 'google.worksheets',
+			optionsInputs: ['spreadsheet_id'],
+			path: 'config.sheet_id',
+		},
+		{
+			key: 'columns',
+			title: '열',
+			type: 'dict',
+			ref: false,
+			description: '1행 머리글이 열마다 칸으로 펼쳐져요',
+			fieldsSource: 'google.sheet_columns',
+			fieldsInputs: ['spreadsheet_id', 'sheet_id'],
+			path: 'config.columns',
+		},
+	],
+	outputFields: [
+		{ key: 'updatedRange', title: '기록된 범위', type: 'string' },
+		{ key: 'row_number', title: '행 번호', type: 'integer' },
+	],
+} satisfies NodeCatalogEntry

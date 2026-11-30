@@ -44,9 +44,19 @@ export const getOptionsInputsState = (
 	entry: NodeCatalogEntry,
 	node: WorkflowNodeDto,
 	field: NodeCatalogInputField
+): NodeOptionsInputsState => getParentInputsState(entry, node, field.optionsInputs ?? [])
+
+/**
+ * 같은 노드의 부모 칸 값을 key별 쿼리로 모은다. options(`optionsInputs`)와 동적 칸(`fieldsInputs`)이 같은 규칙을 쓴다.
+ * 부모 칸이 비었거나(기본값도 없음) 참조식이면 그 칸 이름과 함께 막힌 상태를 돌려준다.
+ */
+export const getParentInputsState = (
+	entry: NodeCatalogEntry,
+	node: WorkflowNodeDto,
+	keys: readonly string[]
 ): NodeOptionsInputsState => {
 	const inputs: Record<string, string> = {}
-	for (const key of field.optionsInputs ?? []) {
+	for (const key of keys) {
 		const parent = entry.inputFields.find(item => item.key === key)
 		const value = parent ? getAtPath(node, parent.path) : undefined
 		const parentTitle = parent?.title ?? key

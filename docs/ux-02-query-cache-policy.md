@@ -31,6 +31,7 @@ SideBar의 pointer enter·focus production prefetch는 UX-03에서 적용한다.
 | AI credentials       |        10초 | 등록·삭제·검증 결과의 최신성을 우선한다.                                    |
 | AI providers         |         5분 | 변경 빈도가 낮은 메타데이터이며 기존 정책을 유지한다.                       |
 | Node test sample     |        10초 | 채팅 에이전트도 노드를 테스트해 화면 밖에서 바뀔 수 있다.                   |
+| Node dynamic fields  |        60초 | 시트 머리글·DB 속성은 편집 중 거의 안 바뀐다. 다시 불러오기 버튼을 둔다.    |
 | Webhook token status |        60초 | 수신 주소 발급은 이 화면의 발급 버튼에서만 바뀐다.                          |
 | Workflow validation  |         0초 | 편집 화면을 열 때마다 저장된 버전을 다시 검사한다. 2026-11-08 결정.         |
 | Current user         |         5분 | 본인 정보는 이 화면 밖에서 거의 바뀌지 않는다.                              |
